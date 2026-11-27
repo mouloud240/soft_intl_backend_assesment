@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Build
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Prisma
+prisma-control/control-client-types/
+prisma-tenant/tenant-client-types/
+
+# Internal docs (not part of deliverable)
+/docs/
+docs/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Coverage
+coverage/
