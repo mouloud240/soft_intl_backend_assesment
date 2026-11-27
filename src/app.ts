@@ -11,6 +11,11 @@ import { featureRouter } from "./modules/admin/features/feature.router.js";
 import { planRouter } from "./modules/admin/plans/plan.router.js";
 import { tenantRouter } from "./modules/admin/tenants/tenant.router.js";
 import { adminUserRouter } from "./modules/admin/users/user.router.js";
+import { memberRouter } from "./modules/members/member.router.js";
+import { projectRouter } from "./modules/projects/project.router.js";
+import { taskRouter } from "./modules/tasks/task.router.js";
+import { auditLogRouter } from "./modules/audit-logs/audit-log.router.js";
+import { analyticsRouter } from "./modules/analytics/analytics.router.js";
 
 export const app = express();
 
@@ -70,6 +75,11 @@ app.use("/api/admin/features", featureRouter);
 app.use("/api/admin/plans", planRouter);
 app.use("/api/admin/tenants", tenantRouter);
 app.use("/api/admin/users", adminUserRouter);
+app.use("/api/members", memberRouter);
+app.use("/api/projects/:projectId/tasks", taskRouter);
+app.use("/api/projects", projectRouter);
+app.use("/api/audit-logs", auditLogRouter);
+app.use("/api/analytics", analyticsRouter);
 
 // Centralized error handling
 app.use(errorHandler);

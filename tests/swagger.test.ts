@@ -27,4 +27,14 @@ test("Swagger spec generation: loads OpenAPI spec with paths", () => {
 
   // Check health endpoint
   assert.ok(swaggerSpec.paths["/health"]);
+
+  // Check tenant module endpoints
+  assert.ok(swaggerSpec.paths["/api/members"]);
+  assert.ok(swaggerSpec.paths["/api/members/{memberId}"]);
+  assert.ok(swaggerSpec.paths["/api/projects"]);
+  assert.ok(swaggerSpec.paths["/api/projects/{projectId}"]);
+  assert.ok(swaggerSpec.paths["/api/projects/{projectId}/tasks"]);
+  assert.ok(swaggerSpec.paths["/api/projects/{projectId}/tasks/{taskId}"]);
+  assert.ok(swaggerSpec.paths["/api/audit-logs"]);
+  assert.ok(swaggerSpec.paths["/api/analytics/overview"]);
 });
