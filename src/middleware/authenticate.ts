@@ -4,11 +4,14 @@ import { verifyAccessToken } from "../utils/jwt.js";
 
 export function authenticate(req: Request, _res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+  if (!authHeader) {
     throw ApiError.unauthorized("Missing or invalid authorization header");
   }
 
-  const token = authHeader.substring(7).trim();
+  const [scheme,token] = authHeader.split(" ")
+  if (scheme !== "Bearer") {
+    throw ApiError.unauthorized("Missing or invalid authorization header");
+  }
   if (!token) {
     throw ApiError.unauthorized("Missing or invalid authorization header");
   }
