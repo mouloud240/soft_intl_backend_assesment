@@ -7,6 +7,10 @@ import { env } from "./config/env.js";
 import { swaggerSpec } from "./config/swagger.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { authRouter } from "./modules/auth/auth.router.js";
+import { featureRouter } from "./modules/admin/features/feature.router.js";
+import { planRouter } from "./modules/admin/plans/plan.router.js";
+import { tenantRouter } from "./modules/admin/tenants/tenant.router.js";
+import { adminUserRouter } from "./modules/admin/users/user.router.js";
 
 export const app = express();
 
@@ -62,6 +66,10 @@ app.get("/api/docs.json", (_req, res) => {
 
 // API routes
 app.use("/api/auth", authRouter);
+app.use("/api/admin/features", featureRouter);
+app.use("/api/admin/plans", planRouter);
+app.use("/api/admin/tenants", tenantRouter);
+app.use("/api/admin/users", adminUserRouter);
 
 // Centralized error handling
 app.use(errorHandler);
