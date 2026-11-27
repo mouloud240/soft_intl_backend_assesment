@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { ZodSchema, ZodError } from "zod";
+import { ZodSchema } from "zod";
 
 export interface ValidationSchemas {
   body?: ZodSchema;
@@ -25,3 +25,7 @@ export const validate = (schemas: ValidationSchemas) => {
     }
   };
 };
+
+export const validateBody = (schema: ZodSchema) => validate({ body: schema });
+export const validateParams = (schema: ZodSchema) => validate({ params: schema });
+export const validateQuery = (schema: ZodSchema) => validate({ query: schema });
