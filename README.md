@@ -1,0 +1,155 @@
+# Multi-Tenant SaaS Core Backend
+
+A production-ready multi-tenant SaaS backend built with **Node.js**, **Express**, **TypeScript**, and **Prisma v7** featuring **database-per-tenant physical isolation**, **JWT authentication with refresh token rotation**, **RBAC**, **dynamic plan-based feature gating**, and **Swagger / OpenAPI 3.0 documentation**.
+
+---
+
+## Architecture Overview
+
+### Database-per-Tenant Isolation
+
+The platform separates global SaaS management from tenant workspace data across isolated PostgreSQL databases:
+
+1. **Control Plane Database** (`prisma-control/schema.prisma`):
+   - `Plan` & `Feature` & `PlanFeature`: Defines subscription tiers and feature toggle matrices (`PROJECTS`, `TASKS`, `AUDIT_LOGS`, `ANALYTICS`).
+   - `Tenant`: Stores tenant metadata (`slug`, `name`, `planId`, `isActive`) and its dedicated `dbUrl`.
+   - `User`: Global user directory with roles (`SUPER_ADMIN`, `TENANT_ADMIN`, `TENANT_USER`) and optional `tenantId`.
+   - `RefreshToken`: Persisted refresh token JTIs for revocation and rotation.
+
+2. **Tenant Databases** (`prisma-tenant/schema.prisma`):
+   - `Member`: Tenant-scoped user profile (`userId` soft-linked to Control Plane `User.id`).
+   - `Project`: Tenant projects with creator tracking and status (`ACTIVE` / `ARCHIVED`).
+   - `Task`: Tasks nested under projects with status (`TODO` / `IN_PROGRESS` / `DONE`), priority (`LOW` / `MEDIUM` / `HIGH`), and assignee.
+   - `AuditLog`: Immutable activity trail (`CREATE`, `UPDATE`, `DELETE`) recording member, entity, and JSON diff changes.
+
+### Request Lifecycle
+
+```text
+Request ─▶ authenticate (JWT) ─▶ resolveTenantDb (Control DB lookup + LRU Client Cache + AsyncLocalStorage)
+                                       │
+                                       ├─▶ requireRole(...)
+                                       └─▶ requireFeature(...) ─▶ Service uses tenantCtx().tenantPrisma
+```
+
+- An **LRU cache** (`src/lib/tenant-db-cache.ts`) pools up to 50 tenant `PrismaClient` instances with automatic idle eviction.
+- **`AsyncLocalStorage`** (`src/lib/tenant-context.ts`) propagates the resolved `tenantPrisma`, `tenant`, and `enabledFeatures` Set through the request without passing DB clients manually.
+
+---
+
+## Tech Stack
+
+- **Runtime & Framework**: Node.js 22+, Express 4, TypeScript 5
+- **ORM & Databases**: Prisma v7 (`@prisma/adapter-pg`, `pg`), PostgreSQL
+- **Auth & Security**: `jsonwebtoken`, `bcryptjs`, `helmet`, `cors`
+- **Validation**: `zod`
+- **API Docs**: `swagger-jsdoc`, `swagger-ui-express`
+
+---
+
+## Getting Started
+
+### 1. Install Dependencies
+
+```bash
+pnpm install
+```
+
+### 2. Configure Environment
+
+Copy `.env.example` to `.env` and fill in your PostgreSQL connection strings and JWT secrets:
+
+```bash
+cp .env.example .env
+```
+
+Required variables:
+- `CONTROL_DATABASE_URL` — PostgreSQL URL for the Control Plane database
+- `TENANT_DATABASE_URL` — PostgreSQL URL template for running tenant migrations
+- `TENANT_DB_ACME` / `TENANT_DB_GLOBEX` — Pre-provisioned tenant DB URLs (used by `ManualProvisioner` and seed scripts)
+- `JWT_SECRET` & `JWT_REFRESH_SECRET` — Strong signing secrets
+
+### 3. Generate Prisma Clients & Run Migrations
+
+```bash
+# Generate both Control Plane and Tenant Prisma clients
+pnpm generate
+
+# Run migrations on the Control Plane DB
+pnpm migrate:control
+
+# Run migrations on a Tenant DB (uses TENANT_DATABASE_URL)
+pnpm migrate:tenant
+```
+
+For production deployments (`migrate deploy`):
+
+```bash
+pnpm deploy:control
+pnpm deploy:tenant
+```
+
+### 4. Seed the Databases
+
+The seed scripts are idempotent and populate plans, features, tenants, users, tenant members, sample projects, tasks, and audit logs:
+
+```bash
+pnpm seed
+```
+
+Or run individually:
+
+```bash
+pnpm seed:control
+pnpm seed:tenant
+```
+
+### 5. Run the Server
+
+```bash
+# Development (hot-reload)
+pnpm dev
+
+# Production build & start
+pnpm build
+pnpm start
+```
+
+---
+
+## API Documentation (Swagger)
+
+Once the server is running, interactive OpenAPI 3.0 documentation is available at:
+
+- **Swagger UI**: `http://localhost:4000/api/docs`
+- **OpenAPI JSON**: `http://localhost:4000/api/docs.json`
+- **Health Check**: `GET /health`
+
+---
+
+## Seeded Test Credentials
+
+All seeded accounts use the password: `Password123!`
+
+| Role | Email | Tenant | Plan | Enabled Features |
+| :--- | :--- | :--- | :--- | :--- |
+| `SUPER_ADMIN` | `admin@saas.com` | — (Platform) | — | Full admin access (`/api/admin/*`) |
+| `TENANT_ADMIN` | `admin@acme.com` | Acme Corp (`acme`) | **Basic** | `PROJECTS`, `TASKS` |
+| `TENANT_USER` | `user@acme.com` | Acme Corp (`acme`) | **Basic** | `PROJECTS`, `TASKS` |
+| `TENANT_ADMIN` | `admin@globex.com` | Globex Inc (`globex`) | **Pro** | `PROJECTS`, `TASKS`, `AUDIT_LOGS`, `ANALYTICS` |
+| `TENANT_USER` | `user@globex.com` | Globex Inc (`globex`) | **Pro** | `PROJECTS`, `TASKS`, `AUDIT_LOGS`, `ANALYTICS` |
+
+---
+
+## Testing
+
+Run the unit and schema validation test suite:
+
+```bash
+pnpm test
+```
+
+Type-check and build:
+
+```bash
+pnpm build
+```
