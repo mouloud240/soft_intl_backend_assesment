@@ -4,6 +4,7 @@ import helmet from "helmet";
 import morgan from "morgan";
 import { env } from "./config/env.js";
 import { errorHandler } from "./middleware/error-handler.js";
+import { authRouter } from "./modules/auth/auth.router.js";
 
 export const app = express();
 
@@ -25,6 +26,9 @@ app.get("/health", (_req, res) => {
     env: env.NODE_ENV,
   });
 });
+
+// API routes
+app.use("/api/auth", authRouter);
 
 // Centralized error handling
 app.use(errorHandler);
