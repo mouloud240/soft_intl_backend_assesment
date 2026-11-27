@@ -109,16 +109,26 @@ pnpm seed:control
 pnpm seed:tenant
 ```
 
-### 5. Run the Server
+### 5. Run the Servers
 
 ```bash
-# Development (hot-reload)
+# Start backend API (runs on PORT=3000 by default)
 pnpm dev
 
-# Production build & start
-pnpm build
-pnpm start
+# In a separate terminal, start the React + Vite frontend (runs on http://localhost:5173)
+pnpm dev:frontend
 ```
+
+---
+
+## Frontend Overview (Vite + React + Tailwind)
+
+A lightweight, production-grade frontend built with **React**, **Vite**, **TypeScript**, **Tailwind CSS**, **Axios**, and **TanStack React Query**:
+
+- **1-Click Demo Profiles**: Instant login switcher for Super Admin, Acme Admin (Basic), Acme User (Basic), Globex Admin (Pro), and Globex User (Pro).
+- **Super Admin Feature Matrix**: Interactive toggle table to instantly enable/disable `PROJECTS`, `TASKS`, `AUDIT_LOGS`, and `ANALYTICS` per plan tier.
+- **Tenant Workspace**: Dynamic tab bar with automatic feature locking (e.g. Acme on Basic sees locked banners for Pro features until upgraded or toggled by Super Admin).
+- **Tenant Isolation**: Projects and tasks operate solely against each tenant's isolated PostgreSQL database.
 
 ---
 
