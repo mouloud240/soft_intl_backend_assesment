@@ -67,7 +67,11 @@ export const TasksTab: React.FC = () => {
       setError(null);
     },
     onError: (err: any) => {
-      setError(err.response?.data?.message || "Failed to create task");
+      setError(
+        err.response?.data?.error ||
+          err.response?.data?.message ||
+          "Failed to create task"
+      );
     },
   });
 

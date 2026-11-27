@@ -42,7 +42,11 @@ export const ProjectsTab: React.FC = () => {
       setError(null);
     },
     onError: (err: any) => {
-      setError(err.response?.data?.message || "Failed to create project");
+      setError(
+        err.response?.data?.error ||
+          err.response?.data?.message ||
+          "Failed to create project"
+      );
     },
   });
 

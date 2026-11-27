@@ -136,9 +136,45 @@ A lightweight, production-grade frontend built with **React**, **Vite**, **TypeS
 
 Once the server is running, interactive OpenAPI 3.0 documentation is available at:
 
-- **Swagger UI**: `http://localhost:4000/api/docs`
+- **Swagger UI**: `http://localhost:4000/api/docs` (or `http://localhost:<PORT>/api/docs` matching your `.env`)
 - **OpenAPI JSON**: `http://localhost:4000/api/docs.json`
 - **Health Check**: `GET /health`
+
+### Endpoint Summary
+
+| Scope | Base Path | Auth / Gate |
+| :--- | :--- | :--- |
+| **Auth** | `/api/auth` | Public (`register`, `login`, `refresh`) / Bearer (`logout`, `me`) |
+| **Admin — Features** | `/api/admin/features` | `SUPER_ADMIN` |
+| **Admin — Plans** | `/api/admin/plans` | `SUPER_ADMIN` (`PUT /:planId/features` toggles feature matrix) |
+| **Admin — Tenants** | `/api/admin/tenants` | `SUPER_ADMIN` |
+| **Admin — Users** | `/api/admin/users` | `SUPER_ADMIN` |
+| **Tenant — Members** | `/api/members` | `resolveTenantDb` + `TENANT_ADMIN` for mutations |
+| **Tenant — Projects** | `/api/projects` | `resolveTenantDb` + `requireFeature("PROJECTS")` |
+| **Tenant — Tasks** | `/api/projects/:projectId/tasks` | `resolveTenantDb` + `requireFeature("TASKS")` |
+| **Tenant — Audit Logs** | `/api/audit-logs` | `resolveTenantDb` + `requireFeature("AUDIT_LOGS")` |
+| **Tenant — Analytics** | `/api/analytics/overview` | `resolveTenantDb` + `requireFeature("ANALYTICS")` |
+
+---
+
+## Deployment Checklist (Neon + Render/Railway + Vercel)
+
+1. **Provision Databases (Neon)**: Create 1 Control Plane DB and 2 Tenant DBs (`acme`, `globex`).
+2. **Migrate & Seed**:
+   ```bash
+   pnpm deploy:control
+   TENANT_DATABASE_URL="<acme-url>" pnpm deploy:tenant
+   TENANT_DATABASE_URL="<globex-url>" pnpm deploy:tenant
+   pnpm seed
+   ```
+3. **Backend (Render / Railway)**:
+   - Build: `pnpm install && pnpm generate && pnpm build`
+   - Start: `pnpm start`
+   - Env: `CONTROL_DATABASE_URL`, `TENANT_DB_ACME`, `TENANT_DB_GLOBEX`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `CORS_ORIGIN`
+4. **Frontend (Vercel / Netlify)**:
+   - Root directory: `frontend`
+   - Build: `pnpm build` (`dist/`)
+   - Env: `VITE_API_BASE_URL` pointing to your live backend URL
 
 ---
 

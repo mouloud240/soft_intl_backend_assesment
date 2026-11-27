@@ -20,7 +20,10 @@ export const LoginPage: React.FC = () => {
     try {
       await login(email, password);
     } catch (err: any) {
-      const msg = err.response?.data?.message || "Invalid credentials or login failed.";
+      const msg =
+        err.response?.data?.error ||
+        err.response?.data?.message ||
+        "Invalid credentials or login failed.";
       setError(msg);
     } finally {
       setSubmitting(false);
@@ -35,7 +38,10 @@ export const LoginPage: React.FC = () => {
     try {
       await login(demoEmail, "Password123!");
     } catch (err: any) {
-      const msg = err.response?.data?.message || "Quick login failed.";
+      const msg =
+        err.response?.data?.error ||
+        err.response?.data?.message ||
+        "Quick login failed.";
       setError(msg);
     } finally {
       setSubmitting(false);
