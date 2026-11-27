@@ -62,9 +62,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem("access_token", accessToken);
       localStorage.setItem("refresh_token", refreshToken);
 
-      setUser(userData);
-      setTenant(tenantData || null);
-      setEnabledFeatures(features || []);
+      if (features !== undefined && tenantData !== undefined) {
+        setUser(userData);
+        setTenant(tenantData || null);
+        setEnabledFeatures(features || []);
+      } else {
+        const meResponse = await api.get("/api/auth/me", {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        const me = meResponse.data.data;
+        setUser(me.user);
+        setTenant(me.tenant || null);
+        setEnabledFeatures(me.enabledFeatures || []);
+      }
     } finally {
       setIsLoading(false);
     }

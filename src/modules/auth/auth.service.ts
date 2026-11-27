@@ -106,8 +106,13 @@ export class AuthService {
       },
     });
 
+    const me = await this.getMe(user.id);
+
     return {
-      user: sanitizeUser(user),
+      user: me.user,
+      tenant: me.tenant,
+      plan: me.plan,
+      enabledFeatures: me.enabledFeatures,
       accessToken,
       refreshToken,
     };
