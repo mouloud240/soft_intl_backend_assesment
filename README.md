@@ -62,10 +62,14 @@ Copy `.env.example` to `.env` and fill in your PostgreSQL connection strings and
 cp .env.example .env
 ```
 
-For local development before deploying to Neon, start the bundled `postgres:18-alpine` container (exposes port `5432` and initializes `saas_control`, `saas_tenant_template`, `saas_tenant_acme`, and `saas_tenant_globex`):
+For local development before deploying to Neon, start the bundled `postgres:18-alpine` container (exposes port `5432` and initializes `saas_control`, `saas_tenant_template`, `saas_tenant_acme`, and `saas_tenant_globex`), or run the entire stack (Postgres + Backend + Frontend) via Docker Compose:
 
 ```bash
-docker compose up -d
+# Database only (for local pnpm dev)
+docker compose up -d postgres
+
+# Full Dockerized stack (Postgres + Backend on :3000 + Frontend on :5173)
+docker compose up -d --build
 ```
 
 Required variables:
