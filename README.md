@@ -54,12 +54,18 @@ Request ─▶ authenticate (JWT) ─▶ resolveTenantDb (Control DB lookup + LR
 pnpm install
 ```
 
-### 2. Configure Environment
+### 2. Configure Environment & Start Local PostgreSQL
 
 Copy `.env.example` to `.env` and fill in your PostgreSQL connection strings and JWT secrets:
 
 ```bash
 cp .env.example .env
+```
+
+For local development before deploying to Neon, start the bundled `postgres:18-alpine` container (exposes port `5432` and initializes `saas_control`, `saas_tenant_template`, `saas_tenant_acme`, and `saas_tenant_globex`):
+
+```bash
+docker compose up -d
 ```
 
 Required variables:
