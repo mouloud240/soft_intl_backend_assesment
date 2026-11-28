@@ -34,6 +34,8 @@ const options: swaggerJsdoc.Options = {
   apis: [
     "./src/modules/**/*.router.ts",
     "./src/app.ts",
+    "./dist/src/modules/**/*.router.js",
+    "./dist/src/app.js",
     "./dist/modules/**/*.router.js",
     "./dist/app.js",
   ],
