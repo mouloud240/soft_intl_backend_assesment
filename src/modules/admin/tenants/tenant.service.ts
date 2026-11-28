@@ -1,5 +1,6 @@
 import { controlPrisma } from "../../../lib/control-prisma.js";
-import { ManualProvisioner } from "../../../provisioners/manual.provisioner.js";
+import { runTenantMigration } from "../../../lib/tenant-migrator.js";
+import { getProvisioner } from "../../../provisioners/index.js";
 import type { DbProvisioner } from "../../../provisioners/db-provisioner.interface.js";
 import { ApiError } from "../../../utils/api-error.js";
 import { formatPaginatedResponse, type PaginationParams } from "../../../utils/pagination.js";
@@ -33,7 +34,11 @@ const tenantSelect = {
 } as const;
 
 export class TenantService {
-  constructor(private readonly provisioner: DbProvisioner = new ManualProvisioner()) {}
+  constructor(
+    private readonly provisioner: DbProvisioner = getProvisioner(),
+    private readonly migrator: (dbUrl: string) => Promise<unknown> = runTenantMigration,
+    private readonly prisma = controlPrisma
+  ) {}
 
   async listTenants(pagination: PaginationParams, filters: ListTenantsQuery) {
     const where: { isActive?: boolean; planId?: string } = {};
@@ -45,21 +50,21 @@ export class TenantService {
     }
 
     const [tenants, total] = await Promise.all([
-      controlPrisma.tenant.findMany({
+      this.prisma.tenant.findMany({
         where,
         select: tenantSelect,
         skip: pagination.skip,
         take: pagination.take,
         orderBy: { createdAt: "desc" },
       }),
-      controlPrisma.tenant.count({ where }),
+      this.prisma.tenant.count({ where }),
     ]);
 
     return formatPaginatedResponse(tenants, total, pagination);
   }
 
   async getTenantById(id: string) {
-    const tenant = await controlPrisma.tenant.findUnique({
+    const tenant = await this.prisma.tenant.findUnique({
       where: { id },
       select: tenantSelect,
     });
@@ -72,7 +77,7 @@ export class TenantService {
   }
 
   async createTenant(input: CreateTenantInput) {
-    const existingSlug = await controlPrisma.tenant.findUnique({
+    const existingSlug = await this.prisma.tenant.findUnique({
       where: { slug: input.slug },
     });
 
@@ -80,7 +85,7 @@ export class TenantService {
       throw ApiError.conflict(`Tenant with slug '${input.slug}' already exists`);
     }
 
-    const plan = await controlPrisma.plan.findUnique({
+    const plan = await this.prisma.plan.findUnique({
       where: { id: input.planId },
     });
 
@@ -88,11 +93,38 @@ export class TenantService {
       throw ApiError.badRequest("Specified plan does not exist");
     }
 
-    const dbUrl = input.dbUrl
-      ? input.dbUrl
-      : (await this.provisioner.createDatabase(input.slug)).dbUrl;
+    let dbUrl = input.dbUrl;
+    let dynamicallyProvisioned = false;
 
-    return controlPrisma.tenant.create({
+    if (!dbUrl) {
+      const provisioned = await this.provisioner.createDatabase(input.slug);
+      dbUrl = provisioned.dbUrl;
+      dynamicallyProvisioned = true;
+    }
+
+    if (dynamicallyProvisioned) {
+      try {
+        await this.migrator(dbUrl);
+      } catch (migrationErr) {
+        // Rollback created database so an unmigrated DB is not left orphaned
+        try {
+          await this.provisioner.deleteDatabase(input.slug);
+        } catch (cleanupErr) {
+          console.error(
+            `Failed to cleanup database for '${input.slug}' after migration failure:`,
+            cleanupErr
+          );
+        }
+
+        throw ApiError.internal(
+          `Tenant database created but migration failed: ${
+            migrationErr instanceof Error ? migrationErr.message : String(migrationErr)
+          }`
+        );
+      }
+    }
+
+    return this.prisma.tenant.create({
       data: {
         name: input.name,
         slug: input.slug,
@@ -105,7 +137,7 @@ export class TenantService {
   }
 
   async updateTenant(id: string, input: UpdateTenantInput) {
-    const existing = await controlPrisma.tenant.findUnique({
+    const existing = await this.prisma.tenant.findUnique({
       where: { id },
     });
 
@@ -114,7 +146,7 @@ export class TenantService {
     }
 
     if (input.planId) {
-      const plan = await controlPrisma.plan.findUnique({
+      const plan = await this.prisma.plan.findUnique({
         where: { id: input.planId },
       });
       if (!plan) {
@@ -122,7 +154,7 @@ export class TenantService {
       }
     }
 
-    return controlPrisma.tenant.update({
+    return this.prisma.tenant.update({
       where: { id },
       data: input,
       select: tenantSelect,

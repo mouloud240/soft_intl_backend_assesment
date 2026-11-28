@@ -78,6 +78,24 @@ Required variables:
 - `TENANT_DB_ACME` / `TENANT_DB_GLOBEX` — Pre-provisioned tenant DB URLs (used by `ManualProvisioner` and seed scripts)
 - `JWT_SECRET` & `JWT_REFRESH_SECRET` — Strong signing secrets
 
+### Database Provisioning Modes
+
+The backend supports two provisioning strategies via `PROVISIONER_TYPE`:
+
+1. **`manual` (Default)**:
+   - Resolves tenant databases from `TENANT_DB_<SLUG>` environment variables or explicit `dbUrl` in `POST /api/admin/tenants`.
+2. **`neon` (Production Serverless PostgreSQL)**:
+   - Programmatically creates dedicated databases per tenant on a shared Neon branch using the Neon REST API.
+   - **Auto-migration**: Automatically runs pending tenant migrations (`prisma migrate deploy`) upon database creation so newly provisioned workspaces are immediately operational.
+   - **Rollback on failure**: If migration fails, deletes the newly created Neon database to avoid orphaned/unmigrated databases.
+   - Configuration (`.env`):
+     - `PROVISIONER_TYPE="neon"`
+     - `NEON_API_KEY` — Neon Console API key
+     - `NEON_PROJECT_ID` — Neon Project ID
+     - `NEON_DB_USER` & `NEON_DB_PASSWORD` — Database user credentials
+     - `NEON_BRANCH_ID` (optional, auto-discovers primary branch)
+     - `NEON_DB_HOST` (optional, auto-discovers compute endpoint host)
+
 ### 3. Generate Prisma Clients & Run Migrations
 
 ```bash
@@ -94,8 +112,31 @@ pnpm migrate:tenant
 For production deployments (`migrate deploy`):
 
 ```bash
-pnpm deploy:control
-pnpm deploy:tenant
+pnpm deploy:control          # control plane
+pnpm deploy:tenant           # template DB (authoring baseline)
+pnpm deploy:tenants          # fan out to every tenant, active or suspended
+```
+
+#### Migrating Tenant Databases (`deploy:tenants`)
+
+`pnpm deploy:tenants` queries all tenants from the Control Plane (without filtering by `isActive`) and deploys pending tenant migrations directly to their respective databases:
+- **Suspended Tenants Included**: Migrates both active and suspended tenants so schemas stay uniform and reactivating a tenant never fails due to schema drift.
+- **Deduplication**: Tenants sharing the same connection string (e.g. pre-provisioned or pooled DBs) are migrated only once.
+- **Bounded Concurrency**: Migrations run with controlled concurrency (default: `4`) to prevent connection spikes on database providers (e.g., Neon).
+- **Control DB Protection**: Guardrail check refuses to run if any tenant `db_url` points to `CONTROL_DATABASE_URL`.
+- **Fault-Tolerant Reporting**: Per-tenant error isolation ensures one unreachable database does not abort the rest; outputs a full summary table and exits with code `1` if any failed.
+
+CLI Options:
+```bash
+# Preview targets and redacted connection hosts without executing migrations
+pnpm deploy:tenants --dry-run
+
+# Migrate only specific tenant slug(s)
+pnpm deploy:tenants --slug=acme
+pnpm deploy:tenants --slug=acme,globex
+
+# Adjust concurrency level
+pnpm deploy:tenants --concurrency=2
 ```
 
 ### 4. Seed the Databases
@@ -167,8 +208,8 @@ Once the server is running, interactive OpenAPI 3.0 documentation is available a
 2. **Migrate & Seed**:
    ```bash
    pnpm deploy:control
-   TENANT_DATABASE_URL="<acme-url>" pnpm deploy:tenant
-   TENANT_DATABASE_URL="<globex-url>" pnpm deploy:tenant
+   pnpm deploy:tenant   # Migrates template DB (authoring baseline)
+   pnpm deploy:tenants  # Migrates all registered tenant DBs (active & suspended)
    pnpm seed
    ```
 3. **Backend (Render / Railway)**:

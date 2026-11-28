@@ -16,11 +16,13 @@
     "migrate:tenant": "npx prisma migrate dev --config ./prisma-tenant/prisma.config.ts",
     "deploy:control": "npx prisma migrate deploy --config ./prisma-control/prisma.config.ts",
     "deploy:tenant": "npx prisma migrate deploy --config ./prisma-tenant/prisma.config.ts",
+    "deploy:tenants": "tsx prisma-tenant/migrate-all.ts",
     "seed:control": "tsx prisma-control/seed.ts",
     "seed:tenant": "tsx prisma-tenant/seed.ts",
     "seed": "tsx prisma-control/seed.ts && tsx prisma-tenant/seed.ts"
   },
   "dependencies": {
+    "@neon/sdk": "^7.16.0",
     "@prisma/adapter-pg": "^7.0.0",
     "@prisma/client": "^7.0.0",
     "bcryptjs": "^3.0.3",
