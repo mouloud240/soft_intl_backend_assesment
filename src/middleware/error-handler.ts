@@ -46,7 +46,7 @@ export const errorHandler: ErrorRequestHandler = (
   }
 
   // Fallback for unhandled unexpected errors
-  console.error("Unhandled Error:", err);
+  console.log("Unhandled Error:", err);
   res.status(500).json({
     error: "Internal server error",
     ...(env.NODE_ENV === "development" ? { stack: err.stack } : {}),

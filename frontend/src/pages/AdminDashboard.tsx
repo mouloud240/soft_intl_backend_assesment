@@ -14,12 +14,33 @@ import {
   RefreshCw,
   Database,
   Users,
+  Plus,
+  X,
 } from "lucide-react";
 
 export const AdminDashboard: React.FC = () => {
   const { user, logout } = useAuth();
   const queryClient = useQueryClient();
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // Create Tenant Modal State
+  const [showCreateTenantModal, setShowCreateTenantModal] = useState(false);
+  const [tenantName, setTenantName] = useState("");
+  const [tenantSlug, setTenantSlug] = useState("");
+  const [selectedPlanId, setSelectedPlanId] = useState("");
+  const [customDbUrl, setCustomDbUrl] = useState("");
+  const [showAdvancedDb, setShowAdvancedDb] = useState(false);
+  const [createTenantError, setCreateTenantError] = useState<string | null>(null);
+
+  const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    setTenantName(val);
+    const suggested = val
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    setTenantSlug(suggested);
+  };
 
   // 1. Fetch Plans
   const { data: plansData, isLoading: loadingPlans, refetch: refetchPlans } = useQuery<{
@@ -77,6 +98,40 @@ export const AdminDashboard: React.FC = () => {
         `Feature updated successfully (${variables.enabled ? "Enabled" : "Disabled"}). Changes take effect instantly for all tenants on this plan.`
       );
       setTimeout(() => setSuccessMessage(null), 4000);
+    },
+  });
+
+  // Create Tenant Mutation
+  const createTenantMutation = useMutation({
+    mutationFn: async (payload: {
+      name: string;
+      slug: string;
+      planId: string;
+      dbUrl?: string;
+    }) => {
+      const res = await api.post("/api/admin/tenants", payload);
+      return res.data;
+    },
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ["admin-tenants"] });
+      setShowCreateTenantModal(false);
+      setTenantName("");
+      setTenantSlug("");
+      setCustomDbUrl("");
+      setShowAdvancedDb(false);
+      setCreateTenantError(null);
+      const createdName = res.data?.name || "Tenant";
+      setSuccessMessage(
+        `Tenant "${createdName}" provisioned successfully with database target!`
+      );
+      setTimeout(() => setSuccessMessage(null), 5000);
+    },
+    onError: (err: any) => {
+      setCreateTenantError(
+        err.response?.data?.error ||
+          err.response?.data?.message ||
+          "Failed to provision tenant"
+      );
     },
   });
 
@@ -229,7 +284,7 @@ export const AdminDashboard: React.FC = () => {
 
         {/* Tenants List */}
         <section className="bg-slate-900 border border-slate-800 rounded-lg overflow-hidden">
-          <div className="px-6 py-5 border-b border-slate-800 flex items-center justify-between">
+          <div className="px-6 py-5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Building2 className="w-5 h-5 text-sky-400" />
               <div>
@@ -239,7 +294,20 @@ export const AdminDashboard: React.FC = () => {
                 </p>
               </div>
             </div>
-            <span className="text-xs text-slate-400">Total: {tenants.length} tenants</span>
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-slate-400">Total: {tenants.length} tenants</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCreateTenantModal(true);
+                  setCreateTenantError(null);
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-sky-600 hover:bg-sky-500 text-white rounded-md shadow-sm transition"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Create Tenant</span>
+              </button>
+            </div>
           </div>
 
           <div className="overflow-x-auto">
@@ -292,6 +360,158 @@ export const AdminDashboard: React.FC = () => {
             )}
           </div>
         </section>
+
+        {/* Create Tenant Modal */}
+        {showCreateTenantModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+            <div className="bg-slate-900 border border-slate-800 rounded-lg max-w-lg w-full p-6 text-slate-100 shadow-xl">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+                <div className="flex items-center gap-2">
+                  <Building2 className="w-5 h-5 text-sky-400" />
+                  <h3 className="text-base font-semibold text-white">Provision New Tenant</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCreateTenantModal(false)}
+                  className="text-slate-400 hover:text-slate-200 transition"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <p className="text-xs text-slate-400 mt-2">
+                Creates a new tenant workspace with isolated PostgreSQL database storage and runs initial migrations.
+              </p>
+
+              {createTenantError && (
+                <div className="mt-3 p-3 rounded bg-rose-950/60 border border-rose-800 text-rose-200 text-xs flex items-center gap-2">
+                  <XCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span>{createTenantError}</span>
+                </div>
+              )}
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const planId = selectedPlanId || plans[0]?.id;
+                  if (!planId) {
+                    setCreateTenantError("Please select a subscription plan.");
+                    return;
+                  }
+                  createTenantMutation.mutate({
+                    name: tenantName.trim(),
+                    slug: tenantSlug.trim().toLowerCase(),
+                    planId,
+                    dbUrl: customDbUrl.trim() || undefined,
+                  });
+                }}
+                className="mt-4 space-y-4"
+              >
+                <div>
+                  <label className="block text-xs font-medium text-slate-300">
+                    Organization Name <span className="text-rose-400">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={tenantName}
+                    onChange={handleNameChange}
+                    placeholder="e.g. Wayne Enterprises"
+                    className="mt-1 w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-md text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-300">
+                    Slug Identifier <span className="text-rose-400">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    pattern="^[a-z0-9-]+$"
+                    title="Lowercase alphanumeric characters and hyphens only"
+                    value={tenantSlug}
+                    onChange={(e) => setTenantSlug(e.target.value.toLowerCase())}
+                    placeholder="e.g. wayne-enterprises"
+                    className="mt-1 w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-md text-xs font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                  />
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Used for URL routing and database naming (lowercase letters, numbers, and hyphens only).
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-300">
+                    Subscription Plan <span className="text-rose-400">*</span>
+                  </label>
+                  <select
+                    value={selectedPlanId || plans[0]?.id || ""}
+                    onChange={(e) => setSelectedPlanId(e.target.value)}
+                    className="mt-1 w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-md text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                  >
+                    {plans.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} {p.price ? `($${p.price}/mo)` : "(Free)"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedDb(!showAdvancedDb)}
+                    className="text-xs text-sky-400 hover:text-sky-300 flex items-center gap-1 transition"
+                  >
+                    <span>{showAdvancedDb ? "Hide custom database URL" : "Specify custom database URL (Advanced)"}</span>
+                  </button>
+
+                  {showAdvancedDb && (
+                    <div className="mt-2.5 p-3 rounded-md bg-slate-950 border border-slate-800 space-y-2">
+                      <label className="block text-xs font-medium text-slate-300">
+                        Custom PostgreSQL Connection URL
+                      </label>
+                      <input
+                        type="text"
+                        value={customDbUrl}
+                        onChange={(e) => setCustomDbUrl(e.target.value)}
+                        placeholder="postgresql://user:password@host:5432/db_name?sslmode=require"
+                        className="w-full px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-md text-xs font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                      />
+                      <p className="text-[11px] text-slate-500">
+                        Leave empty to automatically provision and migrate a database via the configured provisioner (Neon / Manual).
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateTenantModal(false)}
+                    className="px-3.5 py-1.5 text-xs text-slate-400 hover:text-slate-200 bg-slate-800 hover:bg-slate-700 rounded-md transition"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={createTenantMutation.isPending}
+                    className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium bg-sky-600 hover:bg-sky-500 text-white rounded-md transition disabled:opacity-50"
+                  >
+                    {createTenantMutation.isPending ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Provisioning Database...</span>
+                      </>
+                    ) : (
+                      <span>Create &amp; Provision Tenant</span>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );
