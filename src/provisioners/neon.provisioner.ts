@@ -15,8 +15,7 @@ export interface NeonProvisionerConfig {
 }
 
 export class NeonProvisioner implements DbProvisioner {
-  private readonly client: NeonApiClient;
-  private cachedBranchId?: string;
+  private readonly client: NeonApiClient; private cachedBranchId?: string;
   private cachedDbHost?: string;
 
   constructor(private readonly config: NeonProvisionerConfig) {
